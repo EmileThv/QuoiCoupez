@@ -33,6 +33,6 @@ def main():
     save_wav(os.path.join(root, "assets", "audio_echo.wav"), EchoEffect().apply(beep, {**p, "delay_s": 0.3, "decay": 0.6}))
     print("Done: listen to the audio_*.wav files in assets/")
 
-
+ 
 if __name__ == "__main__":
     main() 
