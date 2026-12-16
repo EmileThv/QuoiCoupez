@@ -37,8 +37,8 @@ Projet développé par **Matthieu**, **Bastian**, **Élie** et **Émile**.
 
 ```bash
 # Cloner le dépôt
-git clone <url-du-depot>
-cd PROJET_QUOICOUPEZ
+git clone https://github.com/EmileThv/QuoiCoupez.git
+cd QuoiCoupez
 
 # Créer un environnement virtuel
 python -m venv venv
@@ -96,7 +96,7 @@ Les tests de `video/` et de l'export génèrent eux-mêmes de petites vidéos av
 ## Structure du projet
 
 ```
-PROJET_QUOICOUPEZ/
+QuoiCoupez/
 │
 ├── main.py                 # Point d'entrée : style, icône, fenêtre principale
 ├── requirements.txt        # Dépendances Python
@@ -121,7 +121,7 @@ Quelques commandes usuelles pour travailler ensemble sur ce dépôt.
 ### Récupérer le projet et se mettre à jour
 
 ```bash
-git clone <url-du-depot>     # Cloner le dépôt (une seule fois)
+git clone https://github.com/EmileThv/QuoiCoupez.git   # Cloner le dépôt (une seule fois)
 git pull                     # Récupérer les derniers changements de la branche courante
 ```
 
