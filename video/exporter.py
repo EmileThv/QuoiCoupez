@@ -40,6 +40,10 @@ class VideoExporter:
         self.segments = _snapshot(project)
         if not self.segments:
             raise ValueError("la timeline est vide, il n'y a rien à exporter")
+        # Writing over a video of the timeline would destroy it while it is being read.
+        for segment in self.segments:
+            if _same_file(segment["path"], output_path):
+                raise ValueError("le fichier de sortie est une vidéo du montage, choisissez un autre nom")
 
         video_segments = [s for s in self.segments if s["video"]]
         first = min(video_segments, key=lambda s: (s["position"], s["track"])) if video_segments else None
@@ -63,9 +67,16 @@ class VideoExporter:
 
     # Builds the file. on_progress(percent) is called regularly; if it raises an exception
     # (ExportCancelled), the export stops and the unfinished file is deleted.
+    # The video is written to a temporary file next to the output, which only replaces the
+    # output at the end: a cancelled or failed export never deletes a file the user already had.
     def export(self, on_progress=None):
         if on_progress is None:
             on_progress = lambda percent: None
+
+        output_folder = os.path.dirname(os.path.abspath(self.output_path))
+        extension = os.path.splitext(self.output_path)[1] or ".mp4"
+        temp_handle, temp_path = tempfile.mkstemp(prefix=".quoicoupez-", suffix=extension, dir=output_folder)
+        os.close(temp_handle)
 
         audio_path = None
         process = None
@@ -80,7 +91,7 @@ class VideoExporter:
                 audio_file.close()
 
             process = subprocess.Popen(
-                self._ffmpeg_command(audio_path), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                self._ffmpeg_command(temp_path, audio_path), stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                 stderr=error_log, creationflags=_NO_WINDOW,
             )
             self._write_frames(process, error_log, on_progress)
@@ -88,6 +99,7 @@ class VideoExporter:
             process.stdin.close()
             if process.wait() != 0:
                 raise RuntimeError(f"FFmpeg a échoué : {_read_log(error_log)}")
+            os.replace(temp_path, self.output_path)
             finished = True
             on_progress(100)
         finally:
@@ -97,11 +109,11 @@ class VideoExporter:
             error_log.close()
             if audio_path is not None and os.path.exists(audio_path):
                 os.remove(audio_path)
-            if not finished and os.path.exists(self.output_path):
-                os.remove(self.output_path)
+            if not finished and os.path.exists(temp_path):
+                os.remove(temp_path)
 
     # Command line built with ffmpeg-python: raw frames on stdin (+ the mixed sound) -> H.264/AAC.
-    def _ffmpeg_command(self, audio_path):
+    def _ffmpeg_command(self, output_path, audio_path):
         video_input = ffmpeg.input(
             "pipe:", format="rawvideo", pix_fmt="bgr24", s=f"{self.width}x{self.height}", framerate=self.fps,
         )
@@ -111,7 +123,7 @@ class VideoExporter:
         if audio_path is not None:
             streams.append(ffmpeg.input(audio_path, format="f32le", ar=SAMPLE_RATE, ac=CHANNELS))
             options.update({"acodec": "aac", "audio_bitrate": "192k"})
-        output = ffmpeg.output(*streams, self.output_path, **options)
+        output = ffmpeg.output(*streams, output_path, **options)
         return output.overwrite_output().global_args("-loglevel", "error").compile()
 
     # Mixes the sound of all the clips. Returns None if no clip has sound.
@@ -245,6 +257,13 @@ def _snapshot(project):
                 "audio_effects": [e for e in effects if getattr(e, "KIND", None) == "audio"],
             })
     return segments
+
+
+# True if both paths name the same file (also for a relative path or another letter case on Windows).
+def _same_file(first_path, second_path):
+    first = os.path.normcase(os.path.realpath(first_path))
+    second = os.path.normcase(os.path.realpath(second_path))
+    return first == second
 
 
 def _has_audio_stream(path):

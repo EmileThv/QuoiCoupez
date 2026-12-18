@@ -174,3 +174,39 @@ def test_bad_arguments(tmp_path, red):
         VideoExporter(make_project([Clip(red, 0, 1, 0)]), "")
     with pytest.raises(ValueError):
         VideoExporter(make_project([Clip(red, 0, 1, 0)]), str(tmp_path / "o.mp4"), fps=0)
+
+
+def test_cancel_keeps_the_file_that_was_already_there(tmp_path, red):
+    output = tmp_path / "out.mp4"
+    output.write_bytes(b"old video")
+
+    class Cancelled(Exception):
+        pass
+
+    def on_progress(percent):
+        if percent > 50:
+            raise Cancelled()
+
+    with pytest.raises(Cancelled):
+        VideoExporter(make_project([Clip(red, 0, 2, 0)]), str(output)).export(on_progress)
+    assert output.read_bytes() == b"old video"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["out.mp4", "red.mp4"]
+
+
+def test_finished_export_replaces_the_old_file(tmp_path, red):
+    output = tmp_path / "out.mp4"
+    output.write_bytes(b"old video")
+    VideoExporter(make_project([Clip(red, 0, 1, 0)]), str(output)).export()
+    assert ffmpeg.probe(str(output))["streams"][0]["codec_type"] == "video"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["out.mp4", "red.mp4"]
+
+
+def test_a_video_of_the_timeline_cannot_be_the_output(tmp_path, red, monkeypatch):
+    project = make_project([Clip(red, 0, 1, 0)])
+    with pytest.raises(ValueError, match="vidéo du montage"):
+        VideoExporter(project, red.get_file_path())
+    # The same file written another way is refused too.
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="vidéo du montage"):
+        VideoExporter(project, "red.mp4")
+    assert ffmpeg.probe(red.get_file_path())["streams"]
