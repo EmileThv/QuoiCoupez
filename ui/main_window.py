@@ -1,6 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import math
 import tempfile
 
 from PySide6.QtCore import Qt
@@ -49,6 +50,7 @@ class MainWindow(QMainWindow):
         self.effects_panel = EffectsPanel()
         self.effects_panel.setMinimumWidth(280)
         self.timeline.clip_selected.connect(self._on_clip_selected)
+        self.timeline.clip_trimmed.connect(self._on_clip_trimmed)
         self.effects_panel.effects_changed.connect(self._on_effects_changed)
 
         top = QHBoxLayout()
@@ -154,6 +156,7 @@ class MainWindow(QMainWindow):
         if clip is None:
             if self.playback_worker is not None:
                 self.playback_worker.set_effects([])
+                self.playback_worker.clear_range()
             return
 
         path = clip.get_source().get_file_path()
@@ -162,7 +165,19 @@ class MainWindow(QMainWindow):
         if self.playback_worker is None:
             return
         self.playback_worker.set_effects(clip.get_effects())
-        self.playback_worker.seek(int(clip.get_in_point() * self.playback_worker.get_fps()))
+        self._play_only_clip(clip)
+
+    # The preview only plays the selected clip, from its in point to its out point.
+    def _play_only_clip(self, clip):
+        fps = self.playback_worker.get_fps()
+        first_frame = int(clip.get_in_point() * fps)
+        last_frame = math.ceil(clip.get_out_point() * fps) - 1
+        self.playback_worker.set_range(first_frame, last_frame)
+
+    # The selected clip was shortened: the preview follows its new in and out points.
+    def _on_clip_trimmed(self, clip):
+        if self.playback_worker is not None and clip is self.timeline.selected_clip:
+            self._play_only_clip(clip)
 
     # Effets modifiés dans le panneau : l'aperçu est mis à jour immédiatement
     def _on_effects_changed(self, clip):

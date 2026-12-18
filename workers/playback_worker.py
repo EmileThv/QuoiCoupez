@@ -43,6 +43,9 @@ class PlaybackWorker(QThread):
         self._playing = False
         self._at_end = False
         self._seek_target = 0  # displays the first frame as soon as the thread starts
+        # Part of the video that is played: a clip of the timeline only plays between its in and out points.
+        self._range_start = 0
+        self._range_end = self.frame_count - 1
         self._effects = []
         self._refresh = False  # True when the effects changed: the paused frame is drawn again
         self._last_error = None  # last effect error sent to the UI (only used by the worker thread)
@@ -57,6 +60,13 @@ class PlaybackWorker(QThread):
     # Returns the frame rate of the video
     def get_fps(self):
         return self.fps
+
+    # Returns the first and last frames that are played
+    def get_range(self):
+        self._mutex.lock()
+        frame_range = (self._range_start, self._range_end)
+        self._mutex.unlock()
+        return frame_range
 
     # Returns True if the video is playing
     def is_playing(self):
@@ -73,7 +83,7 @@ class PlaybackWorker(QThread):
         self._mutex.lock()
         if self._at_end:
             self._at_end = False
-            self._seek_target = 0
+            self._seek_target = self._range_start
         self._mutex.unlock()
         self._set_playing(True)
 
@@ -81,24 +91,43 @@ class PlaybackWorker(QThread):
     def pause(self):
         self._set_playing(False)
 
-    # Stops playback and goes back to the first frame
+    # Stops playback and goes back to the first frame of the played part
     def stop_playback(self):
         self._set_playing(False)
-        self.seek(0)
+        self.seek(self.get_range()[0])
 
-    # Moves to the given frame (displayed even when paused)
+    # Moves to the given frame (displayed even when paused), kept inside the played part
     def seek(self, frame_index):
         if frame_index is None:
             raise ValueError("playback_worker.seek: frame_index cannot be None")
         if not isinstance(frame_index, int):
             raise TypeError("playback_worker.seek: frame_index must be of type int")
-        frame_index = max(0, min(frame_index, self.frame_count - 1))
 
         self._mutex.lock()
+        frame_index = max(self._range_start, min(frame_index, self._range_end))
         self._seek_target = frame_index
         self._at_end = False
         self._wake_up.wakeAll()
         self._mutex.unlock()
+
+    # Only plays the frames from start to end (both included), then moves to start
+    def set_range(self, start, end):
+        if start is None or end is None:
+            raise ValueError("playback_worker.set_range: start and end cannot be None")
+        if not isinstance(start, int) or not isinstance(end, int):
+            raise TypeError("playback_worker.set_range: start and end must be of type int")
+        start = max(0, min(start, self.frame_count - 1))
+        end = max(start, min(end, self.frame_count - 1))
+
+        self._mutex.lock()
+        self._range_start = start
+        self._range_end = end
+        self._mutex.unlock()
+        self.seek(start)
+
+    # Plays the whole video again
+    def clear_range(self):
+        self.set_range(0, self.frame_count - 1)
 
     # Sets the effects applied to each frame (also redraws the current frame when paused)
     def set_effects(self, effects):
@@ -148,6 +177,7 @@ class PlaybackWorker(QThread):
             refresh = self._refresh
             self._refresh = False
             playing = self._playing
+            range_end = self._range_end
             self._mutex.unlock()
 
             # Effects changed while paused: the same frame is shown again with the new effects
@@ -176,7 +206,10 @@ class PlaybackWorker(QThread):
                 if interrupted:
                     continue
 
-            if pending_frame is None:
+            # The end of the played part counts as the end of the video.
+            if index > range_end:
+                frame = None
+            elif pending_frame is None:
                 frame = decoder.read_frame()
             else:
                 frame = pending_frame[1]
