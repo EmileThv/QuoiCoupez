@@ -1,10 +1,9 @@
 TESTS/ - Tests unitaires
 ============================
 
-Ce répertoire contient les tests unitaires du projet, réalisés avec un
-framework comme pytest. Les tests ciblent en priorité le code de core/
-et effects/, car il est indépendant de Qt et donc facilement testable
-sans interface graphique.
+Ce répertoire contient les tests du projet, lancés avec pytest
+(python -m pytest depuis la racine). Ils couvrent la logique métier
+(core/, effects/, video/), les threads (workers/) et l'interface (ui/).
 
 Fichiers attendus :
 
@@ -18,6 +17,28 @@ Fichiers attendus :
     correctement sa transformation à une frame/donnée audio de test,
     sans dépendre de l'UI).
 
-Règle générale : ne pas tester le code de ui/ ni de workers/ ici (ils
-dépendent de Qt et de threads, plus difficiles à tester unitairement) ;
-se concentrer sur la logique métier pure.
+- test_project_file.py
+    Enregistrement et ouverture des projets .qcp.
+
+- test_audio_effects.py, test_base_effect.py, test_video.py,
+  test_exporter.py, test_export_worker.py
+    Effets audio, classe Effect, décodeur / miniatures, export FFmpeg
+    et thread d'export.
+
+- test_playback_worker.py
+    Thread de lecture : lecture, pause, seek, lecture limitée à un clip,
+    effets appliqués aux frames.
+
+- test_ui.py
+    Interface : fenêtre principale (import, aperçu, enregistrement),
+    timeline à la souris, panneau d'effets et boîte d'export.
+
+- conftest.py
+    Réglages communs : application Qt sans écran (offscreen), création
+    de petites vidéos de test avec FFmpeg, attente des signaux Qt.
+
+Les fichiers manual_*.py et Elie_Tests_week*.py sont des scripts de
+vérification manuelle (python -m tests.manual_decoder_check, par exemple).
+
+Règle générale : un test ne dépend pas des fichiers de assets/ ; il crée
+lui-même les vidéos dont il a besoin dans un dossier temporaire.

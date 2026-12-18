@@ -11,13 +11,18 @@ Inspiré d'outils comme CapCut, il permet de charger des vidéos, de les organis
 - **Timeline multi-pistes** : glisser-déposer depuis la bibliothèque, déplacement des clips dans
   le temps et d'une piste à l'autre, découpe (trim) en tirant les bords d'un clip, suppression,
   zoom. Chaque clip affiche des vignettes de sa source, extraites en arrière-plan.
-- **Aperçu en temps réel** dans un thread dédié : lecture, pause, stop, déplacement avec le slider.
-  Les effets vidéo du clip sélectionné sont appliqués pendant la lecture.
+- **Aperçu en temps réel** du clip sélectionné, dans un thread dédié : lecture, pause, stop,
+  déplacement avec le slider. Seul l'extrait du clip (entre ses points in et out) est lu, avec ses
+  effets vidéo appliqués pendant la lecture.
 - **Effets vidéo** : flou, luminosité / contraste, incrustation de texte, incrustation d'image ou
   de logo (avec transparence).
 - **Effets audio** (Audiomentations) : volume (gain), écho, réduction de bruit (filtres).
 - **Export** (Fichier → Exporter, `Ctrl+E`) : vidéo MP4 (H.264 + AAC) avec FFmpeg, effets vidéo et
-  audio compris, barre de progression et annulation.
+  audio compris, barre de progression et annulation. Un export annulé ou raté ne supprime jamais un
+  fichier existant, et une vidéo du montage ne peut pas être choisie comme fichier de sortie.
+- **Projets** (Fichier → Nouveau `Ctrl+N`, Ouvrir `Ctrl+O`, Enregistrer `Ctrl+S`) : le montage
+  (médias, clips, effets et leurs réglages) est enregistré dans un fichier `.qcp`. Les chemins des
+  vidéos sont relatifs au projet : un dossier contenant le projet et ses vidéos peut être déplacé.
 
 ## Équipe
 
@@ -71,6 +76,13 @@ python main.py
    dans l'aperçu ; les effets marqués `[Audio]` s'entendent dans la vidéo exportée.
 4. **Lire** : boutons lecture / pause / stop ou barre `Espace`.
 5. **Exporter** : Fichier → Exporter (`Ctrl+E`), choisir le fichier de sortie puis *Exporter*.
+6. **Enregistrer** le projet : Fichier → Enregistrer (`Ctrl+S`), puis le rouvrir plus tard avec
+   Fichier → Ouvrir un projet (`Ctrl+O`). Un `*` dans le titre de la fenêtre signale des
+   modifications non enregistrées.
+
+Pour essayer : `assets/demo_son.mp4` est une vidéo avec du son (des bips, un ronflement grave et un
+souffle) qui permet d'entendre l'écho et la réduction de bruit dans la vidéo exportée, et
+`assets/demo_logo.png` peut servir pour l'effet *Image / logo*.
 
 Règles du montage exporté : quand deux clips se chevauchent, c'est celui de la piste du haut
 (*Piste 1*) qui est visible ; le son de tous les clips est mélangé. Une zone sans clip est noire.
@@ -79,19 +91,22 @@ Règles du montage exporté : quand deux clips se chevauchent, c'est celui de la
 
 ```bash
 python -m pytest            # toute la suite (les tests vidéo / export sont ignorés sans FFmpeg)
-python -m pytest --cov=core --cov=effects --cov=video   # avec la couverture (pytest-cov)
+python -m pytest --cov=core --cov=effects --cov=video --cov=ui --cov=workers   # avec la couverture
 ```
 
-Les tests de `video/` et de l'export génèrent eux-mêmes de petites vidéos avec FFmpeg. Les scripts
+La suite couvre la logique (`core/`, `effects/`, `video/`), les threads (`workers/`) et l'interface
+(`ui/`) : les widgets sont créés sans écran (`QT_QPA_PLATFORM=offscreen`, réglé dans
+`tests/conftest.py`) et pilotés comme par un utilisateur (clics, glisser, touches).
+Les tests de `video/`, de l'export et de la lecture génèrent eux-mêmes de petites vidéos avec FFmpeg. Les scripts
 `tests/manual_*.py` et `tests/Elie_Tests_week*.py` sont des vérifications manuelles (à lancer avec
 `python -m tests.manual_decoder_check`, par exemple, depuis la racine du projet).
 
 ## Limites connues
 
-- L'aperçu lit la source du clip sélectionné, pas le montage complet de la timeline ; il ne joue
-  pas le son (les effets audio ne s'entendent que dans l'export).
+- L'aperçu lit le clip sélectionné, pas le montage complet de la timeline ; il ne joue pas le son
+  (les effets audio ne s'entendent que dans l'export).
 - Pas de transparence entre pistes : seul le clip de la piste du dessus est visible.
-- Le projet n'est pas encore enregistrable (pas de sauvegarde / ouverture de projet).
+- Pas d'annuler / rétablir (`Ctrl+Z`).
 
 ## Structure du projet
 
@@ -103,7 +118,8 @@ PROJET_QUOICOUPEZ/
 │
 ├── ui/                     # Interface graphique : fenêtre, timeline, aperçu, bibliothèque,
 │                           # panneau d'effets, contrôles, boîte d'export, icônes
-├── core/                   # Logique métier (Project, Media, Clip, Track, TimelineModel)
+├── core/                   # Logique métier (Project, Media, Clip, Track, TimelineModel,
+│                           # enregistrement / ouverture des projets .qcp)
 ├── video/                  # Décodeur, miniatures / vignettes, exporter (FFmpeg)
 ├── effects/                # Classe Effect + effets vidéo et audio
 ├── workers/                # Threads Qt (lecture, export, vignettes)

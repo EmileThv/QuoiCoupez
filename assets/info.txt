@@ -6,6 +6,12 @@ image) d'exemple, utilisés pour tester manuellement l'application
 pendant le développement et pour réaliser la vidéo de démonstration
 demandée dans le cadre du module.
 
+Fichiers fournis :
+- video.mp4 : vidéo de test (sans son).
+- demo_son.mp4 : vidéo de 12 s avec du son (bips, ronflement grave et
+  souffle), pour entendre l'écho et la réduction de bruit à l'export.
+- demo_logo.png : logo avec transparence, pour l'effet Image / logo.
+
 Règle générale :
 - Ne pas y mettre de ressources d'interface (icônes, styles) : celles-ci
   vont dans resources/.

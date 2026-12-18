@@ -22,6 +22,12 @@ Fichiers attendus :
     Classe Track : représente une piste (vidéo ou audio) de la
     timeline, contenant une liste ordonnée de clips.
 
+- project_file.py
+    Enregistrement et ouverture d'un projet dans un fichier JSON (.qcp) :
+    médias, pistes, clips et effets avec leurs paramètres. Les classes
+    d'effets sont données par l'appelant (ui/main_window.py), pour que
+    core/ ne dépende pas de effects/.
+
 - timeline_model.py
     Modèle de données de la timeline, séparé du widget graphique
     (ui/timeline_widget.py). Il centralise les opérations sur les
